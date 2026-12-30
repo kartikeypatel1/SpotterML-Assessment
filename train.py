@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import joblib
 import numpy as np
 import pandas as pd
 
 from src.config import (
     DECEMBER_INPUTS_PATH,
     FEATURE_COLUMNS,
+    MODEL_PATH,
     PREDICTIONS_OUT_PATH,
     TEMPLATE_PATH,
     TRAIN_PATH,
@@ -14,6 +16,20 @@ from src.config import (
 from src.evaluate import run_validation_suite
 from src.model import build_regressor
 from src.preprocessing import build_december_inputs, prepare_features
+
+
+def build_city_lookup(train_df: pd.DataFrame, val_df: pd.DataFrame) -> dict[str, tuple[float, float]]:
+    """Build city -> (lat, lon) lookup from known training and validation cities."""
+    combined = pd.concat(
+        [
+            train_df[["pickup", "pickup_lat", "pickup_lon"]].rename(columns={"pickup": "city", "pickup_lat": "lat", "pickup_lon": "lon"}),
+            train_df[["delivery", "delivery_lat", "delivery_lon"]].rename(columns={"delivery": "city", "delivery_lat": "lat", "delivery_lon": "lon"}),
+            val_df[["pickup", "pickup_lat", "pickup_lon"]].rename(columns={"pickup": "city", "pickup_lat": "lat", "pickup_lon": "lon"}),
+            val_df[["delivery", "delivery_lat", "delivery_lon"]].rename(columns={"delivery": "city", "delivery_lat": "lat", "delivery_lon": "lon"}),
+        ],
+        ignore_index=True,
+    ).drop_duplicates(subset=["city"])
+    return {row["city"]: (float(row["lat"]), float(row["lon"])) for _, row in combined.iterrows()}
 
 
 def main() -> None:
@@ -29,6 +45,18 @@ def main() -> None:
 
     final_model = build_regressor()
     final_model.fit(full_tr[FEATURE_COLUMNS], full_tr["posted_rate"])
+
+    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(
+        {
+            "model": final_model,
+            "weight_median": w_med,
+            "market_median": m_med,
+            "city_coords": build_city_lookup(train_df, val_df),
+        },
+        MODEL_PATH,
+    )
+    print(f"\nSaved trained model artifact to {MODEL_PATH}")
 
     val_preds = np.clip(final_model.predict(full_val[FEATURE_COLUMNS]), 1.0, None)
     pred_map = dict(zip(full_val["load_id"], np.round(val_preds, 2)))

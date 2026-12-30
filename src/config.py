@@ -4,12 +4,14 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
+MODELS_DIR = ROOT_DIR / "models"
 SCORER_DIR = ROOT_DIR / "scorer_results"
 
 TRAIN_PATH = DATA_DIR / "train-test.csv"
 VAL_PATH = DATA_DIR / "validation.csv"
 TEMPLATE_PATH = DATA_DIR / "validation-predictions-template.csv"
 DECEMBER_INPUTS_PATH = DATA_DIR / "december_chart_inputs.csv"
+MODEL_PATH = MODELS_DIR / "freight_rate_model.joblib"
 PREDICTIONS_OUT_PATH = ROOT_DIR / "validation_predictions.csv"
 
 SPLIT_DATE = "2025-09-01"
